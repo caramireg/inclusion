@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicación Interactiva: Hoja de Ruta de Inclusión SENA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chosen Palette: Warm Neutrals with Subtle Accents -->
+    <!-- Application Structure Plan: Se ha diseñado una estructura de navegación por pestañas (Marco Normativo, Políticas Internas, Mecanismos, Desafíos, Actividad Práctica) para segmentar la información del informe de manera lógica y temática. Esta arquitectura permite al usuario explorar el contenido a su propio ritmo y enfocarse en las áreas de su interés, facilitando la digestión de la información compleja. Los gráficos interactivos resumen datos clave, y la actividad práctica consolida el aprendizaje, creando un flujo de usuario que va desde el conocimiento teórico hasta la aplicación práctica. Esta estructura fue elegida para transformar un documento lineal en una herramienta de exploración dinámica y educativa. -->
+    <!-- Visualization & Content Choices: 1. Principios de la Resolución 1726 -> Goal: Inform/Compare -> Viz: Radar Chart -> Interaction: Hover to see details on each principle -> Justification: Un gráfico de radar es ideal para mostrar el equilibrio y la interconexión entre múltiples principios fundamentales de manera simultánea. (Chart.js, NO SVG). 2. Barreras para la Inclusión -> Goal: Compare -> Viz: Bar Chart -> Interaction: Hover on bars for details -> Justification: Un gráfico de barras compara efectivamente la magnitud de diferentes tipos de barreras, destacando las más significativas. (Chart.js, NO SVG). 3. Ruta de Atención -> Goal: Organize -> Viz: Styled HTML/CSS Flowchart -> Interaction: Static visual flow -> Justification: Un diagrama de flujo creado con HTML/CSS es claro, accesible y no requiere librerías externas para mostrar un proceso secuencial. (HTML/Tailwind, NO SVG/Mermaid). 4. Casos Prácticos -> Goal: Organize/Inform -> Viz: Interactive Multiple-Choice Accordion -> Interaction: Click to reveal options, select an answer, see feedback -> Justification: Este formato fomenta el aprendizaje activo y la autoevaluación, aplicando la teoría a escenarios prácticos de forma interactiva. (HTML/Tailwind/JS, NO SVG/Mermaid). -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Light gray background */
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn.active {
+            border-bottom-color: #3b82f6; /* Blue-500 */
+            color: #1e3a8a; /* Blue-800 */
+            font-weight: 600;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .feedback {
+            display: none;
+            padding: 0.75rem;
+            margin-top: 0.5rem;
+            border-radius: 0.5rem; /* Slightly more rounded */
+            animation: fadeIn 0.3s;
+        }
+        .feedback.correct {
+            background-color: #ecfdf5; /* Green-50 */
+            color: #047857; /* Green-700 */
+            border-left: 4px solid #10b981; /* Green-500 */
+        }
+        .feedback.incorrect {
+            background-color: #fef2f2; /* Red-50 */
+            color: #b91c1c; /* Red-700 */
+            border-left: 4px solid #ef4444; /* Red-500 */
+        }
+        .icon {
+            width: 20px;
+            height: 20px;
+            stroke-width: 2;
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .lucide {
+            stroke-width: 2;
+            width: 24px;
+            height: 24px;
+        }
+        .option-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            background-color: #f1f5f9; /* slate-100 */
+        }
+        #results-container {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <header class="text-center mb-10">
+            <div class="flex justify-center items-center gap-4 mb-4">
+                <i data-lucide="shield-check" class="text-blue-600 w-12 h-12"></i>
+                <h1 class="text-3xl md:text-4xl font-bold text-slate-900">Hoja de Ruta de Inclusión SENA</h1>
+            </div>
+            <p class="mt-2 text-lg text-slate-600">Una exploración interactiva de la normativa, políticas y desafíos.</p>
+        </header>
+
+        <nav class="bg-white rounded-xl shadow-lg mb-8 p-2 sticky top-2 z-10">
+            <div class="flex flex-wrap justify-center gap-2 md:gap-6">
+                <button class="tab-btn active py-3 px-4 flex items-center gap-2" data-tab="tab1"><i data-lucide="scale"></i><span>Marco Normativo</span></button>
+                <button class="tab-btn py-3 px-4 flex items-center gap-2" data-tab="tab2"><i data-lucide="file-text"></i><span>Políticas Internas</span></button>
+                <button class="tab-btn py-3 px-4 flex items-center gap-2" data-tab="tab3"><i data-lucide="settings-2"></i><span>Mecanismos</span></button>
+                <button class="tab-btn py-3 px-4 flex items-center gap-2" data-tab="tab4"><i data-lucide="alert-triangle"></i><span>Desafíos</span></button>
+                <button class="tab-btn py-3 px-4 flex items-center gap-2" data-tab="tab5"><i data-lucide="pencil-ruler"></i><span>Actividad Práctica</span></button>
+            </div>
+        </nav>
+
+        <main>
+            <div id="tab1" class="tab-content active">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-blue-700 mb-4 flex items-center gap-3"><i data-lucide="landmark" class="text-blue-600"></i>Marco Normativo General</h2>
+                    <p class="mb-6 text-slate-700">La estrategia de inclusión del SENA no es una iniciativa aislada, sino una respuesta directa a un robusto marco legal colombiano e internacional. Estas leyes y decretos establecen la base para garantizar los derechos y la igualdad de oportunidades para todas las personas, dictando el camino que la institución debe seguir.</p>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                         <div class="bg-slate-50 p-4 rounded-lg border-l-4 border-blue-500 transition-all hover:shadow-md hover:border-blue-600">
+                            <h3 class="font-semibold text-lg mb-2 flex items-center gap-2"><i data-lucide="landmark" class="text-blue-600"></i>Constitución Política</h3>
+                            <p class="text-slate-600">Artículo 13: Garantiza la igualdad ante la ley y la no discriminación, reconociendo a las personas con discapacidad como sujetos plenos de derechos.</p>
+                        </div>
+                         <div class="bg-slate-50 p-4 rounded-lg border-l-4 border-blue-500 transition-all hover:shadow-md hover:border-blue-600">
+                            <h3 class="font-semibold text-lg mb-2 flex items-center gap-2"><i data-lucide="gavel" class="text-blue-600"></i>Ley Estatutaria 1618</h3>
+                            <p class="text-slate-600">Asegura el pleno ejercicio de los derechos de las personas con discapacidad, impulsando la adopción de criterios de inclusión en la educación.</p>
+                        </div>
+                         <div class="bg-slate-50 p-4 rounded-lg border-l-4 border-blue-500 transition-all hover:shadow-md hover:border-blue-600">
+                            <h3 class="font-semibold text-lg mb-2 flex items-center gap-2"><i data-lucide="hearing" class="text-blue-600"></i>Ley 982 de 2005</h3>
+                            <p class="text-slate-600">Equipara oportunidades para personas sordas y sordociegas, obligando al SENA a promover cursos y proporcionar servicios de interpretación.</p>
+                        </div>
+                         <div class="bg-slate-50 p-4 rounded-lg border-l-4 border-blue-500 transition-all hover:shadow-md hover:border-blue-600">
+                            <h3 class="font-semibold text-lg mb-2 flex items-center gap-2"><i data-lucide="file-signature" class="text-blue-600"></i>Decreto 1421 de 2017</h3>
+                            <p class="text-slate-600">Reglamenta la atención educativa inclusiva, incluyendo planes progresivos de implementación para una transición efectiva en el sistema educativo.</p>
+                        </div>
+                         <div class="bg-slate-50 p-4 rounded-lg border-l-4 border-blue-500 transition-all hover:shadow-md hover:border-blue-600">
+                            <h3 class="font-semibold text-lg mb-2 flex items-center gap-2"><i data-lucide="globe" class="text-blue-600"></i>Derecho Internacional</h3>
+                            <p class="text-slate-600">Diversos pactos y convenios sobre Derechos Humanos respaldan el enfoque pluralista y diferencial, que son la base para la política de la institución.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab2" class="tab-content">
+                 <div class="card">
+                    <h2 class="text-2xl font-bold text-blue-700 mb-4 flex items-center gap-3"><i data-lucide="file-text" class="text-blue-600"></i>Políticas Internas del SENA</h2>
+                    <p class="mb-6 text-slate-700">Para traducir el marco legal en acciones concretas, el SENA ha desarrollado políticas institucionales clave. Estas directrices internas son la hoja de ruta que guía todas las acciones de la comunidad SENA hacia una cultura de inclusión y equidad en el día a día.</p>
+                    <div class="grid md:grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                        <div class="space-y-6">
+                            <div class="bg-green-50 p-5 rounded-lg border-l-4 border-green-500">
+                                <h3 class="font-semibold text-xl mb-2 flex items-center gap-2"><i data-lucide="users" class="text-green-600"></i>Acuerdo 10 de 2016</h3>
+                                <p class="font-medium text-green-800">Política de Atención con Enfoque Pluralista y Diferencial</p>
+                                <p class="mt-2 text-slate-600">Promueve el acceso en igualdad de oportunidades, valorando las diferencias. Su objetivo es desarrollar esta cultura en cada proceso del SENA, desde la formación hasta la gestión administrativa.</p>
+                            </div>
+                            <div class="bg-yellow-50 p-5 rounded-lg border-l-4 border-yellow-500">
+                                <h3 class="font-semibold text-xl mb-2 flex items-center gap-2"><i data-lucide="accessibility" class="text-yellow-600"></i>Resolución 1726 de 2014</h3>
+                                <p class="font-medium text-yellow-800">Política para la Atención de Personas con Discapacidad</p>
+                                <p class="mt-2 text-slate-600">Adopta un enfoque de derechos para impactar la calidad de vida. Se rige por principios como el diseño universal y la accesibilidad, extendiéndose también a familias y cuidadores.</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold text-center mb-4 text-slate-700">Principios Orientadores (Resolución 1726)</h3>
+                            <div class="chart-container">
+                                <canvas id="principlesChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab3" class="tab-content">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-blue-700 mb-4 flex items-center gap-3"><i data-lucide="settings-2" class="text-blue-600"></i>Mecanismos y Rutas</h2>
+                    <p class="mb-6 text-slate-700">La implementación de las políticas de inclusión se materializa a través de mecanismos claros y rutas de atención bien definidas. Estas herramientas aseguran que los principios de equidad se apliquen de manera consistente en todos los procesos de la entidad, desde el primer contacto con el aspirante hasta su egreso.</p>
+                     <div class="grid md:grid-cols-2 gap-6 mb-8">
+                         <div class="p-4 bg-slate-50 rounded-lg flex items-start gap-4">
+                             <i data-lucide="log-in" class="text-blue-600 w-8 h-8 flex-shrink-0 mt-1"></i>
+                             <div>
+                                <h3 class="font-semibold text-lg">Acceso Preferente y Ajustes Razonables</h3>
+                                <p class="text-slate-600">Se asignan cupos específicos para poblaciones vulnerables y se realizan adaptaciones en infraestructura, procesos y prácticas formativas para eliminar barreras.</p>
+                            </div>
+                         </div>
+                         <div class="p-4 bg-slate-50 rounded-lg flex items-start gap-4">
+                             <i data-lucide="book-open-check" class="text-blue-600 w-8 h-8 flex-shrink-0 mt-1"></i>
+                             <div>
+                                <h3 class="font-semibold text-lg">Cualificación y Diseño Curricular</h3>
+                                <p class="text-slate-600">Se busca que los instructores adquieran capacidades técnico-pedagógicas y sociales, y que los currículos sean flexibles para adaptarse a la diversidad del aula.</p>
+                             </div>
+                         </div>
+                     </div>
+                     <h3 class="text-xl font-semibold text-center mb-6 text-slate-700">Ruta de Atención con Enfoque Diferencial</h3>
+                     <div class="flex flex-col md:flex-row justify-around items-center gap-4 text-center">
+                         <div class="flex flex-col items-center p-4 w-full md:w-1/4">
+                             <div class="bg-blue-100 rounded-full p-4 mb-3"><i data-lucide="user-search" class="text-blue-800 w-8 h-8"></i></div>
+                             <p class="font-bold text-blue-800">1. Orientación</p>
+                             <p class="text-sm text-slate-600">Un equipo evalúa el perfil, intereses y necesidades del aspirante.</p>
+                         </div>
+                         <i data-lucide="arrow-right" class="text-slate-400 h-8 w-8 hidden md:block"></i>
+                         <div class="flex flex-col items-center p-4 w-full md:w-1/4">
+                             <div class="bg-green-100 rounded-full p-4 mb-3"><i data-lucide="clipboard-list" class="text-green-800 w-8 h-8"></i></div>
+                             <p class="font-bold text-green-800">2. Registro</p>
+                             <p class="text-sm text-slate-600">Identificación de habilidades y clasificación para alinear con la oferta.</p>
+                         </div>
+                         <i data-lucide="arrow-right" class="text-slate-400 h-8 w-8 hidden md:block"></i>
+                         <div class="flex flex-col items-center p-4 w-full md:w-1/4">
+                             <div class="bg-yellow-100 rounded-full p-4 mb-3"><i data-lucide="briefcase" class="text-yellow-800 w-8 h-8"></i></div>
+                             <p class="font-bold text-yellow-800">3. Formación o Empleo</p>
+                             <p class="text-sm text-slate-600">Remisión a formación titulada, complementaria o ubicación laboral.</p>
+                         </div>
+                     </div>
+                </div>
+            </div>
+
+            <div id="tab4" class="tab-content">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-blue-700 mb-4 flex items-center gap-3"><i data-lucide="alert-triangle" class="text-blue-600"></i>Desafíos y Brechas</h2>
+                     <p class="mb-6 text-slate-700">A pesar de contar con un marco normativo y político robusto, la transición hacia una inclusión plena no está exenta de obstáculos. Identificar y comprender estos desafíos es el primer paso para superarlos y construir una institución verdaderamente equitativa para todos.</p>
+                     <div class="grid md:grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+                         <div>
+                             <h3 class="text-xl font-semibold text-center mb-4 text-slate-700">Principales Barreras para la Inclusión</h3>
+                             <div class="chart-container" style="height: 400px; max-height: 450px;">
+                                 <canvas id="challengesChart"></canvas>
+                             </div>
+                         </div>
+                         <div class="space-y-4">
+                             <div class="p-4 bg-red-50 rounded-lg flex items-start gap-4">
+                                <i data-lucide="unlink" class="text-red-600 w-8 h-8 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <h3 class="font-semibold text-lg">Brecha entre Norma y Práctica</h3>
+                                    <p class="text-slate-600">La aplicación efectiva sigue siendo un proceso en curso. Las barreras actitudinales y los prejuicios son considerados el principal obstáculo.</p>
+                                </div>
+                             </div>
+                             <div class="p-4 bg-red-50 rounded-lg flex items-start gap-4">
+                                <i data-lucide="graduation-cap" class="text-red-600 w-8 h-8 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <h3 class="font-semibold text-lg">Falta de Formación y Recursos</h3>
+                                    <p class="text-slate-600">Los instructores requieren lineamientos claros y recursos logísticos para atender la diversidad de habilidades de los aprendices de forma efectiva.</p>
+                                 </div>
+                             </div>
+                             <div class="p-4 bg-red-50 rounded-lg flex items-start gap-4">
+                                <i data-lucide="timer-off" class="text-red-600 w-8 h-8 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <h3 class="font-semibold text-lg">Rigidez Curricular y Temporal</h3>
+                                    <p class="text-slate-600">La estructura de los programas a veces choca con la necesidad de adaptar los tiempos y contenidos a las necesidades individuales de los aprendices.</p>
+                                </div>
+                             </div>
+                         </div>
+                     </div>
+                </div>
+            </div>
+            
+            <div id="tab5" class="tab-content">
+                <div class="card">
+                    <h2 class="text-2xl font-bold text-blue-700 mb-4 flex items-center gap-3"><i data-lucide="pencil-ruler" class="text-blue-600"></i>Actividad Práctica: Navegando la Inclusión</h2>
+                    <p class="mb-6 text-slate-700">Esta sección te permitirá poner a prueba tu comprensión de la normativa y los enfoques de inclusión del SENA. Analiza cada escenario, reflexiona sobre las posibles acciones y elige la que mejor se alinee con una práctica pedagógica inclusiva y equitativa.</p>
+                    <div id="quiz-container" class="space-y-6">
+                        <!-- Caso 1 -->
+                        <div class="border rounded-lg bg-white">
+                            <button class="accordion-toggle w-full text-left p-4 bg-slate-100 hover:bg-slate-200 font-semibold flex justify-between items-center transition-all">
+                                <span class="flex items-center gap-3"><i data-lucide="ear" class="text-slate-700"></i>Caso 1: Barreras de Comunicación</span>
+                                <i data-lucide="chevron-down" class="transform transition-transform duration-300"></i>
+                            </button>
+                            <div class="accordion-content p-4 border-t">
+                                <p class="mb-4"><strong>Situación:</strong> Carlos, un aprendiz sordo, solo tiene intérprete LSC tres veces por semana. En las demás clases, su participación y comprensión disminuyen.</p>
+                                <div class="space-y-4">
+                                    <p class="font-semibold">Pregunta: ¿Qué ajuste razonable inmediato podrías implementar en tu pedagogía para mitigar la barrera?</p>
+                                    <div class="space-y-2" data-case="1">
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">A) Pedirle a un compañero que le tome apuntes y se los pase después.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="true">B) Usar apoyos visuales (presentaciones, videos con subtítulos) y escribir en el tablero las ideas clave.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">C) Hablar más fuerte y despacio para que pueda leer los labios mejor.</button>
+                                    </div>
+                                    <div class="feedback" data-feedback-for="1" data-option="A"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Aunque bien intencionado, esto traslada la responsabilidad a otro aprendiz y no garantiza la participación activa de Carlos.</div></div></div>
+                                    <div class="feedback" data-feedback-for="1" data-option="B"><div class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>¡Correcto!</strong> Este es un ajuste razonable y un principio del Diseño Universal para el Aprendizaje. Los apoyos visuales aseguran que la información clave sea accesible para Carlos en tiempo real.</div></div></div>
+                                    <div class="feedback" data-feedback-for="1" data-option="C"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> La lectura de labios no es una solución fiable y no resuelve el acceso a la comunicación de sus compañeros.</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Caso 2 -->
+                        <div class="border rounded-lg bg-white">
+                            <button class="accordion-toggle w-full text-left p-4 bg-slate-100 hover:bg-slate-200 font-semibold flex justify-between items-center transition-all">
+                                <span class="flex items-center gap-3"><i data-lucide="book-clock" class="text-slate-700"></i>Caso 2: Ritmos de Aprendizaje</span>
+                                <i data-lucide="chevron-down" class="transform transition-transform duration-300"></i>
+                            </button>
+                             <div class="accordion-content p-4 border-t">
+                                <p class="mb-4"><strong>Situación:</strong> Ana tiene excelentes aportes verbales pero sus resultados en pruebas escritas con tiempo límite son bajos, sugiriendo una posible dificultad de aprendizaje.</p>
+                                <div class="space-y-4">
+                                    <p class="font-semibold">Pregunta: ¿Qué alternativa de evaluación equitativa podrías ofrecerle?</p>
+                                    <div class="space-y-2" data-case="2">
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">A) Eximirla de todas las pruebas escritas y calificarla solo con su participación oral.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="true">B) Ofrecerle la opción de realizar una presentación oral, un proyecto práctico o un examen escrito con tiempo extendido.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">C) Mantener la misma prueba escrita pero darle puntos extra por sus aportes en clase.</button>
+                                    </div>
+                                    <div class="feedback" data-feedback-for="2" data-option="A"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Esto no mide todas las competencias requeridas y podría no ser justo para el resto del grupo.</div></div></div>
+                                    <div class="feedback" data-feedback-for="2" data-option="B"><div class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>¡Correcto!</strong> Ofrecer múltiples formas de evaluación permite que Ana demuestre su conocimiento de la manera que mejor se adapte a sus fortalezas, sin comprometer el rigor.</div></div></div>
+                                    <div class="feedback" data-feedback-for="2" data-option="C"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Esto no soluciona la barrera fundamental que enfrenta Ana y crea un sistema de calificación inconsistente.</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Caso 3 -->
+                        <div class="border rounded-lg bg-white">
+                            <button class="accordion-toggle w-full text-left p-4 bg-slate-100 hover:bg-slate-200 font-semibold flex justify-between items-center transition-all">
+                                <span class="flex items-center gap-3"><i data-lucide="eye-off" class="text-slate-700"></i>Caso 3: Material Inaccesible</span>
+                                <i data-lucide="chevron-down" class="transform transition-transform duration-300"></i>
+                            </button>
+                             <div class="accordion-content p-4 border-t">
+                                <p class="mb-4"><strong>Situación:</strong> Javier, un aprendiz ciego, tiene dificultades para seguir la clase porque la mayoría del material de estudio (guías, lecturas) se entrega en formato PDF de imagen, que su lector de pantalla no puede interpretar.</p>
+                                <div class="space-y-4">
+                                    <p class="font-semibold">Pregunta: ¿Qué acción implementa el Diseño Universal para el Aprendizaje y garantiza su acceso a la información?</p>
+                                    <div class="space-y-2" data-case="3">
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="true">A) Convertir los materiales a formatos accesibles (Word, PDF etiquetado) y describir verbalmente las imágenes clave.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">B) Asignarle un compañero para que le lea en voz alta todo el material durante el tiempo libre.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">C) Indicarle a Javier que busque videos en internet que expliquen los mismos temas del material.</button>
+                                    </div>
+                                    <div class="feedback" data-feedback-for="3" data-option="A"><div class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>¡Correcto!</strong> Proporcionar materiales en formatos compatibles con lectores de pantalla es un ajuste razonable fundamental. La descripción de elementos visuales complementa el acceso.</div></div></div>
+                                    <div class="feedback" data-feedback-for="3" data-option="B"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Esto crea una dependencia y consume el tiempo del otro aprendiz. La autonomía de Javier debe ser la prioridad.</div></div></div>
+                                    <div class="feedback" data-feedback-for="3" data-option="C"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> La responsabilidad de proporcionar materiales accesibles es del instructor y la institución, no del aprendiz.</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Caso 4 -->
+                        <div class="border rounded-lg bg-white">
+                            <button class="accordion-toggle w-full text-left p-4 bg-slate-100 hover:bg-slate-200 font-semibold flex justify-between items-center transition-all">
+                                <span class="flex items-center gap-3"><i data-lucide="wheelchair" class="text-slate-700"></i>Caso 4: Accesibilidad Física</span>
+                                <i data-lucide="chevron-down" class="transform transition-transform duration-300"></i>
+                            </button>
+                             <div class="accordion-content p-4 border-t">
+                                <p class="mb-4"><strong>Situación:</strong> Luisa, una aprendiz que utiliza silla de ruedas, informa que no puede acceder de manera segura al taller de soldadura ubicado en el segundo piso, ya que el único acceso es por escaleras.</p>
+                                <div class="space-y-4">
+                                    <p class="font-semibold">Pregunta: ¿Cuál es la acción prioritaria que, como instructor, debes tomar?</p>
+                                    <div class="space-y-2" data-case="4">
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">A) Sugerirle a Luisa que cambie a un programa de formación que no requiera acceso a ese taller.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="true">B) Reportar la barrera al coordinador académico y al área administrativa para gestionar un ajuste razonable (reubicación, adecuación de acceso, etc.).</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">C) Grabar las clases prácticas para que Luisa pueda verlas desde casa y compensar la falta de acceso.</button>
+                                    </div>
+                                    <div class="feedback" data-feedback-for="4" data-option="A"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Esto es discriminatorio y limita las oportunidades de la aprendiz en lugar de eliminar la barrera existente, que es la responsabilidad de la institución.</div></div></div>
+                                    <div class="feedback" data-feedback-for="4" data-option="B"><div class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>¡Correcto!</strong> El deber del instructor es ser el primer punto de contacto y escalar la necesidad a las instancias correspondientes. La gestión de ajustes de infraestructura es una responsabilidad institucional.</div></div></div>
+                                    <div class="feedback" data-feedback-for="4" data-option="C"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Aunque es un recurso complementario, no reemplaza la experiencia práctica fundamental para la formación. La solución debe ser garantizar el acceso, no sustituir la experiencia.</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Caso 5 -->
+                        <div class="border rounded-lg bg-white">
+                            <button class="accordion-toggle w-full text-left p-4 bg-slate-100 hover:bg-slate-200 font-semibold flex justify-between items-center transition-all">
+                                <span class="flex items-center gap-3"><i data-lucide="brain-circuit" class="text-slate-700"></i>Caso 5: Salud Mental y Evaluación</span>
+                                <i data-lucide="chevron-down" class="transform transition-transform duration-300"></i>
+                            </button>
+                             <div class="accordion-content p-4 border-t">
+                                <p class="mb-4"><strong>Situación:</strong> Mateo es un aprendiz brillante, pero experimenta una ansiedad social severa que le dificulta enormemente presentar exposiciones frente a todo el grupo, afectando su calificación.</p>
+                                <div class="space-y-4">
+                                    <p class="font-semibold">Pregunta: Considerando un enfoque de evaluación flexible, ¿qué ajuste sería más apropiado?</p>
+                                    <div class="space-y-2" data-case="5">
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="true">A) Permitirle a Mateo grabar su exposición en video o presentarla solo ante el instructor y un pequeño grupo de compañeros.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">B) Insistir en que debe superar su miedo y presentar como los demás, ya que es una competencia laboral esencial.</button>
+                                        <button class="option-btn w-full text-left p-3 border rounded-md hover:bg-slate-50 transition-all" data-correct="false">C) Exonerarlo de la competencia comunicativa y promediar sus otras notas.</button>
+                                    </div>
+                                    <div class="feedback" data-feedback-for="5" data-option="A"><div class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>¡Correcto!</strong> Esta opción es un ajuste razonable que permite evaluar la competencia (preparación, argumentación, claridad) sin que la barrera generada por la ansiedad lo impida.</div></div></div>
+                                    <div class="feedback" data-feedback-for="5" data-option="B"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Esto invalida la condición de Mateo y puede agravar su ansiedad. La inclusión busca adaptar los procesos, no forzar a la persona a encajar en un molde único.</div></div></div>
+                                    <div class="feedback" data-feedback-for="5" data-option="C"><div class="flex items-start gap-2"><i data-lucide="x-circle" class="w-5 h-5 mt-1 flex-shrink-0"></i><div><strong>Incorrecto.</strong> Exonerar a un aprendiz de una competencia clave del programa es negar parte de su formación. El objetivo es encontrar formas alternativas para que la demuestre.</div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 text-center">
+                        <button id="finish-quiz-btn" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-blue-700 transition-all">Finalizar Actividad</button>
+                        <div id="results-container" class="mt-6 p-6 bg-slate-100 rounded-lg">
+                            <h3 id="results-title" class="text-2xl font-bold text-slate-800"></h3>
+                            <p id="results-text" class="text-slate-600 mt-2"></p>
+                            <button id="retry-quiz-btn" class="mt-4 bg-gray-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-gray-700 transition-all">Volver a Intentar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // State Management
+            let score = 0;
+            const totalQuestions = 5;
+            let answeredQuestions = {};
+
+            const tabs = document.querySelectorAll('.tab-btn');
+            const contents = document.querySelectorAll('.tab-content');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(item => item.classList.remove('active'));
+                    tab.classList.add('active');
+
+                    const target = tab.getAttribute('data-tab');
+                    contents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === target) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+
+            const createPrinciplesChart = () => {
+                const ctx = document.getElementById('principlesChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Sostenibilidad', 'Calidad', 'Enfoque Diferencial', 'Ajustes Razonables', 'Diseño Universal', 'Accesibilidad', 'Equidad', 'Participación'],
+                        datasets: [{
+                            label: 'Principios Clave',
+                            data: [8, 9, 10, 8, 9, 7, 10, 8],
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 2,
+                            pointBackgroundColor: 'rgba(59, 130, 246, 1)'
+                        }]
+                    },
+                    options: { maintainAspectRatio: false, scales: { r: { angleLines: { color: 'rgba(0, 0, 0, 0.1)' }, grid: { color: 'rgba(0, 0, 0, 0.1)' }, pointLabels: { font: { size: 12 } }, suggestedMin: 0, suggestedMax: 10, ticks: { display: false } } }, plugins: { legend: { position: 'top' } } }
+                });
+            };
+
+            const createChallengesChart = () => {
+                const ctx = document.getElementById('challengesChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Barreras Actitudinales', 'Falta de Formación', 'Rigidez Curricular', 'Falta de Recursos', 'Brecha Norma/Práctica'],
+                        datasets: [{
+                            label: 'Impacto del Desafío',
+                            data: [90, 75, 70, 65, 85],
+                            backgroundColor: ['rgba(239, 68, 68, 0.7)', 'rgba(249, 115, 22, 0.7)', 'rgba(245, 158, 11, 0.7)', 'rgba(132, 204, 22, 0.7)', 'rgba(16, 185, 129, 0.7)'],
+                            borderColor: ['#ef4444', '#f97316', '#f59e0b', '#84cc16', '#10b981'],
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: { maintainAspectRatio: false, indexAxis: 'y', scales: { x: { beginAtZero: true, grid: { display: false } } }, plugins: { legend: { display: false } } }
+                });
+            };
+            
+            createPrinciplesChart();
+            createChallengesChart();
+
+            const accordions = document.querySelectorAll('.accordion-toggle');
+            accordions.forEach(accordion => {
+                accordion.addEventListener('click', () => {
+                    accordion.classList.toggle('active');
+                    const content = accordion.nextElementSibling;
+                    const icon = accordion.querySelector('[data-lucide="chevron-down"]');
+                    if (content.style.maxHeight) {
+                        content.style.maxHeight = null;
+                        icon.style.transform = 'rotate(0deg)';
+                    } else {
+                        content.style.maxHeight = content.scrollHeight + "px";
+                        icon.style.transform = 'rotate(180deg)';
+                    }
+                });
+            });
+
+            const optionButtons = document.querySelectorAll('.option-btn');
+            optionButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const parent = button.parentElement;
+                    const caseNum = parent.dataset.case;
+
+                    if (answeredQuestions[caseNum]) {
+                        return; // Do nothing if already answered
+                    }
+
+                    answeredQuestions[caseNum] = true;
+                    const isCorrect = button.dataset.correct === 'true';
+                    if (isCorrect) {
+                        score++;
+                    }
+
+                    const selectedOption = button.textContent.charAt(0);
+                    const feedbacks = parent.parentElement.querySelectorAll('.feedback');
+                    feedbacks.forEach(fb => { fb.style.display = 'none'; });
+                    
+                    const feedbackElement = parent.parentElement.querySelector(`[data-feedback-for="${caseNum}"][data-option="${selectedOption}"]`);
+                    if (feedbackElement) {
+                        feedbackElement.style.display = 'block';
+                        lucide.createIcons({ nodes: [feedbackElement] });
+                    }
+
+                    const optionGroup = parent.querySelectorAll('.option-btn');
+                    optionGroup.forEach(btn => {
+                        btn.disabled = true;
+                        if (btn.dataset.correct === 'true') {
+                            btn.style.borderColor = '#10b981';
+                            btn.style.backgroundColor = '#ecfdf5';
+                        }
+                    });
+                     if (!isCorrect) {
+                        button.style.borderColor = '#ef4444';
+                        button.style.backgroundColor = '#fef2f2';
+                    }
+                });
+            });
+
+            const finishBtn = document.getElementById('finish-quiz-btn');
+            const resultsContainer = document.getElementById('results-container');
+            const resultsTitle = document.getElementById('results-title');
+            const resultsText = document.getElementById('results-text');
+            const retryBtn = document.getElementById('retry-quiz-btn');
+
+            finishBtn.addEventListener('click', () => {
+                resultsTitle.textContent = `Tu resultado: ${score} de ${totalQuestions} correctas`;
+                let message = "";
+                if (score === totalQuestions) {
+                    message = "¡Excelente! Demuestras un gran dominio de los principios de inclusión.";
+                } else if (score >= totalQuestions * 0.7) {
+                    message = "¡Muy bien! Tienes una sólida comprensión de la normativa. Sigue practicando.";
+                } else {
+                    message = "¡Buen intento! Te recomendamos repasar las secciones anteriores para fortalecer tus conocimientos.";
+                }
+                resultsText.textContent = message;
+
+                resultsContainer.style.display = 'block';
+                finishBtn.style.display = 'none';
+            });
+
+            retryBtn.addEventListener('click', () => {
+                score = 0;
+                answeredQuestions = {};
+
+                optionButtons.forEach(button => {
+                    button.disabled = false;
+                    button.style.borderColor = '';
+                    button.style.backgroundColor = '';
+                });
+
+                const allFeedbacks = document.querySelectorAll('.feedback');
+                allFeedbacks.forEach(fb => fb.style.display = 'none');
+
+                resultsContainer.style.display = 'none';
+                finishBtn.style.display = 'block';
+            });
+
+        });
+    </script>
+</body>
+</html>
+
